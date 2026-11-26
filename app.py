@@ -1,105 +1,52 @@
-"""Streamlit app: WHO anemia stage from a CBC report without Hb, MCH, MCHC or HCT.
+"""Streamlit app: WHO anemia stage from a CBC report without Hb, MCH, MCHC, HCT or RDW-SD.
 Needs model_bundle.joblib (made by Section 24 of CBC_Anemia_Thesis_Final.ipynb) in the same folder.
 Research prototype, not a medical diagnosis."""
+import io
 import os
 import numpy as np
 import pandas as pd
-import joblib
 import streamlit as st
 from scipy.stats import norm
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SET_A = ['RBC_10e6_uL', 'MCV_fL', 'RDW_CV_pct', 'WBC_per_cumm', 'PLT_per_cumm', 'Age_Years', 'Sex_Female']
-EXTRA = ['Neut_pct', 'Lymph_pct', 'Mono_pct', 'Eos_pct', 'MPV_fL', 'ESR_mm_hr']
-STAGE_BN = {'Normal': 'স্বাভাবিক', 'Mild': 'মৃদু', 'Moderate': 'মাঝারি', 'Severe': 'তীব্র'}
+import core
+import i18n
+import ocr
+import report
 
-
-# ---------- same functions as the notebook (Sections 4.1 and 4.3) ----------
-def engineer(d, mode):
-    d = d.copy(); F = d['Sex_Female'].astype(float)
-    lRBC = np.log(d['RBC_10e6_uL'].astype(float).clip(lower=1e-3))
-    X = d[SET_A].astype(float).copy()
-    X['lRBC'] = lRBC; X['lRBC_F'] = lRBC * F; X['lRBC2'] = lRBC ** 2
-    X['lRDW'] = np.log(X.RDW_CV_pct.clip(lower=1e-3)); X['lRDW_F'] = X.lRDW * F; X['lRBC_lRDW'] = lRBC * X.lRDW
-    X['RDW_per_RBC'] = X.RDW_CV_pct / X.RBC_10e6_uL
-    X['lPLT'] = np.log(X.PLT_per_cumm.clip(lower=1)); X['lWBC'] = np.log(X.WBC_per_cumm.clip(lower=1))
-    X['PLT_per_RBC'] = X.PLT_per_cumm / X.RBC_10e6_uL / 1e5; X['Age_F'] = X.Age_Years * F
-    if mode == 'C':
-        for c in EXTRA: X[c] = d[c].astype(float)
-        X['lESR'] = np.log1p(X.ESR_mm_hr.clip(lower=0)); X['NLR'] = X.Neut_pct / X.Lymph_pct.clip(lower=1)
-    return X
-
-def stage_from_hb(h, female, off):
-    cut = np.where(np.asarray(female) == 1, 12.0 + off[2], 13.0 + off[3])
-    return np.where(h < 8 + off[0], 3, np.where(h < 11 + off[1], 2, np.where(h < cut, 1, 0)))
-
-def proba_from_hb(h, female, off, s):
-    cut = np.where(np.asarray(female) == 1, 12.0 + off[2], 13.0 + off[3])
-    c8, c11, cc = norm.cdf((8 + off[0] - h) / s), norm.cdf((11 + off[1] - h) / s), norm.cdf((cut - h) / s)
-    return np.clip(np.c_[1 - cc, cc - c11, c11 - c8, c8], 0, 1)
-
-
-@st.cache_resource
-def load_bundle():
-    return joblib.load(os.path.join(HERE, 'model_bundle.joblib'))
-
-def member_hb(M, d, mode):
-    X = engineer(d, mode); return {n: m.predict(X) for n, m in M['members'].items()}
-
-def predict(B, row):
-    mode = 'C' if any(not np.isnan(row[c]) for c in EXTRA) else 'A'
-    M = B['models'][mode]; dec = M['dec']; d = pd.DataFrame([row])
-    mh = member_hb(M, d, mode); h = np.mean(list(mh.values()), axis=0)
-    off, s = np.asarray(dec['offsets']), float(dec['sigma']); fem = d['Sex_Female'].values
-    p = proba_from_hb(h, fem, off, s)[0]; k = int(stage_from_hb(h, fem, off)[0])
-    bo = dec['bin_offsets']; bcut = 12.0 + bo[0] if fem[0] == 1 else 13.0 + bo[1]
-    pair = int(np.argmax(p[:3] + p[1:]))
-    return dict(mode=mode, M=M, d=d, member_hb={B['nice'][n]: float(v[0]) for n, v in mh.items()}, hb=float(h[0]), sigma=s,
-                prob=p, stage=k, confident=bool(p.max() >= dec['threshold']), pair=(pair, pair + 1),
-                anemia=bool(h[0] < bcut), anemia_p=float(norm.cdf((bcut - h[0]) / s)))
-
-def shap_top(B, r, n_perm=40, seed=42):
-    # permutation Shapley values against the training medians (no patient rows are stored in the app)
-    M, mode = r['M'], r['mode']; cols = M['cols']
-    x = r['d'][cols].astype(float).values[0]; base = np.array([M['medians'][c] for c in cols])
-    x = np.where(np.isnan(x), base, x); rng = np.random.default_rng(seed); rows, perms = [], []
-    for _ in range(n_perm // 2):
-        q = rng.permutation(len(cols)); perms += [q, q[::-1]]
-    for q in perms:
-        cur = base.copy(); rows.append(cur.copy())
-        for j in q: cur[j] = x[j]; rows.append(cur.copy())
-    A = pd.DataFrame(np.array(rows), columns=cols)
-    v = np.mean(list(member_hb(M, A, mode).values()), axis=0).reshape(len(perms), len(cols) + 1)
-    phi = np.zeros(len(cols))
-    for i, q in enumerate(perms): phi[q] += np.diff(v[i])
-    phi /= len(perms)
-    return [(B['nice_in'].get(cols[j], cols[j]), float(phi[j])) for j in np.argsort(-np.abs(phi))[:5]]
-
-
-# ---------- page ----------
 STAGE_COLOR = {'Normal': '#5E8A6A', 'Mild': '#CFA54A', 'Moderate': '#C4743F', 'Severe': '#8E2430'}
 ACCENT, MUTED, UP = '#8E2430', '#C9C3BC', '#5E8A6A'
 EXAMPLES = {  # the three test reports from the thesis check
-    'Microcytic, female': dict(sex='Female', age=28, rbc=3.9, mcv=76.0, rdw=17.5, wbc=9000, plt_=380000),
-    'Full report, male': dict(sex='Male', age=45, rbc=4.1, mcv=88.0, rdw=15.8, wbc=7500, plt_=250000,
-                              neut=62.0, lymph=30.0, mono=5.0, eos=3.0, mpv=10.0, esr=35.0),
-    'Printed Hb check': dict(sex='Female', age=35, rbc=3.5, mcv=82.0, rdw=14.5, wbc=7000, plt_=260000, printed=14.7),
+    'ex_a': dict(sex='Female', age=28, rbc=3.9, mcv=76.0, rdw=17.5, wbc=9000, plt_=380000),
+    'ex_c': dict(sex='Male', age=45, rbc=4.1, mcv=88.0, rdw=15.8, wbc=7500, plt_=250000,
+                 neut=62.0, lymph=30.0, mono=5.0, eos=3.0, mpv=10.0, esr=35.0),
+    'ex_flag': dict(sex='Female', age=35, rbc=3.5, mcv=82.0, rdw=14.5, wbc=7000, plt_=260000, printed=14.7),
 }
 DEFAULTS = dict(sex='Female', age=30, rbc=3.9, mcv=80.0, rdw=16.5, wbc=8000, plt_=320000,
                 neut=0.0, lymph=0.0, mono=0.0, eos=0.0, mpv=0.0, esr=0.0, printed=0.0)
+# form key -> (label, lowest, highest, step, typical adult range or None)
+FIELDS = {
+    'rbc': ('RBC (million/µL)', 0.5, 9.0, 0.01, '3.8–5.8'), 'mcv': ('MCV (fL)', 40.0, 140.0, 0.1, '80–100'),
+    'rdw': ('RDW-CV (%)', 8.0, 40.0, 0.1, '11.5–14.5'), 'wbc': ('WBC (/cumm)', 500, 100000, 100, '4,000–11,000'),
+    'plt_': ('Platelets (/cumm)', 5000, 1500000, 1000, '150,000–450,000'),
+    'neut': ('Neutrophils %', 0.0, 100.0, 1.0, None), 'lymph': ('Lymphocytes %', 0.0, 100.0, 1.0, None),
+    'mono': ('Monocytes %', 0.0, 100.0, 1.0, None), 'eos': ('Eosinophils %', 0.0, 100.0, 1.0, None),
+    'mpv': ('MPV (fL)', 0.0, 20.0, 0.1, None), 'esr': ('ESR (mm/hr)', 0.0, 200.0, 1.0, None),
+}
+REQUIRED = ['sex', 'age', 'rbc', 'mcv', 'rdw', 'wbc', 'plt_']
 
-st.set_page_config(page_title='Anemia stage without Hb', page_icon=':material/bloodtype:', layout='centered')
+st.set_page_config(page_title='Anemia stage without Hb', page_icon=':material/bloodtype:', layout='wide')
 st.markdown("""<style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap');
-.block-container{padding-top:32px;max-width:820px}
-h1{font-weight:500 !important;letter-spacing:-.01em}
+.block-container{padding-top:32px;max-width:1200px}
+h1{font-weight:500 !important;letter-spacing:-.01em;font-size:2.2rem !important}
 .mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
 .note{display:flex;gap:12px;align-items:baseline;padding:12px 16px;border-radius:10px;background:#F1EFEC;margin:8px 0 16px;font-size:.92rem}
 .note .d{flex:none;width:8px;height:8px;border-radius:4px;transform:translateY(-1px)}
 .note.flag{background:#F6ECEC;box-shadow:inset 3px 0 0 #8E2430}
-.card{border-radius:12px;padding:20px 24px;margin:8px 0 16px;background:#fff;border:1px solid rgba(31,29,27,.08);box-shadow:inset 4px 0 0 #8E2430}
+.card{border-radius:12px;padding:20px 24px;margin:0 0 16px;background:#fff;border:1px solid rgba(31,29,27,.08);box-shadow:inset 4px 0 0 #8E2430}
 .card .k{margin:0;font-size:.85rem;color:#6B645E}.card h2{margin:4px 0;padding:0;font-size:2rem;font-weight:500;color:#1F1D1B}
 .card .s{margin:0;color:#6B645E;font-size:.9rem}
+.empty{border:1px dashed rgba(31,29,27,.2);border-radius:12px;padding:48px 24px;text-align:center;color:#6B645E}
 .stat{display:flex;align-items:baseline;gap:24px;flex-wrap:wrap;margin:4px 0 8px}
 .stat .hb{font-size:2.4rem;font-weight:500}.stat .m{color:#6B645E;font-size:.9rem}
 .scale{position:relative;height:12px;border-radius:6px;margin:36px 0 28px}
@@ -111,49 +58,84 @@ h1{font-weight:500 !important;letter-spacing:-.01em}
 .row .n{width:152px;flex:none}.row .t{flex:1;background:#ECE9E5;border-radius:4px;height:8px;position:relative}
 .row .f{height:8px;border-radius:4px}.row .v{width:60px;text-align:right}
 .mid{position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#A39B94}
+.kpi{font-size:1.8rem;font-weight:500}.kpi-l{color:#6B645E;font-size:.85rem;margin-bottom:24px}
+@media (max-width:640px){h1{font-size:1.6rem !important}.stat .hb{font-size:2rem}.row .n{width:112px}}
 </style>""", unsafe_allow_html=True)
+
+
+@st.cache_resource
+def load_bundle():
+    B = core.load_bundle(); core.check_no_hb_inputs(B); return B
+
+
 def note(text, color='#A39B94', kind=''):
-    st.markdown(f'<div class="note {kind}"><span class="d" style="background:{color}"></span><span>{text}</span></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="note {kind}"><span class="d" style="background:{color}"></span><span>{text}</span></div>',
+                unsafe_allow_html=True)
 
-st.title('Anemia stage from a CBC report, without Hb')
-st.caption('রক্তের CBC রিপোর্ট থেকে Hb ছাড়াই anemia-র WHO stage অনুমান')
-note('<b>Research prototype, not a medical diagnosis.</b> Talk to a doctor about any real report', ACCENT)
 
-if not os.path.exists(os.path.join(HERE, 'model_bundle.joblib')):
-    st.error('model_bundle.joblib not found. Run Section 24 of the notebook and put the file next to app.py.'); st.stop()
-B = load_bundle(); CLASSES = B['classes']; K_FLAG = B.get('k_flag', 2.5)
-
+# ---------- state ----------
 for k, v in DEFAULTS.items(): st.session_state.setdefault(k, v)
-def load_example(ex):
-    for k, v in {**DEFAULTS, **ex}.items(): st.session_state[k] = v
-st.write('Try an example')
-ec = st.columns(len(EXAMPLES) + 1)
-for col, (name, ex) in zip(ec, EXAMPLES.items()): col.button(name, on_click=load_example, args=(ex,), use_container_width=True)
-ec[-1].button('Clear', on_click=load_example, args=({},), use_container_width=True)
-
-with st.form('cbc'):
-    st.markdown('##### 1 · Patient and basic CBC')
-    c1, c2 = st.columns(2)
-    c1.selectbox('Sex', ['Female', 'Male'], key='sex'); c2.number_input('Age (years)', 18, 110, key='age')
-    c1.number_input('RBC (million/µL)', 0.5, 9.0, step=0.01, key='rbc', help='Typical adult: 3.8–5.8')
-    c2.number_input('MCV (fL)', 40.0, 140.0, step=0.1, key='mcv', help='Typical adult: 80–100')
-    c1.number_input('RDW-CV (%)', 8.0, 40.0, step=0.1, key='rdw', help='Typical adult: 11.5–14.5')
-    c2.number_input('WBC (/cumm)', 500, 100000, step=100, key='wbc', help='Typical adult: 4,000–11,000')
-    c1.number_input('Platelets (/cumm)', 5000, 1500000, step=1000, key='plt_', help='Typical adult: 150,000–450,000')
-    with st.expander('2 · Optional: differential count, MPV, ESR (uses the 13-input model)'):
-        st.caption('Leave 0 if a value is not on the report')
-        c3, c4 = st.columns(2)
-        c3.number_input('Neutrophils %', 0.0, 100.0, key='neut'); c4.number_input('Lymphocytes %', 0.0, 100.0, key='lymph')
-        c3.number_input('Monocytes %', 0.0, 100.0, key='mono'); c4.number_input('Eosinophils %', 0.0, 100.0, key='eos')
-        c3.number_input('MPV (fL)', 0.0, 20.0, key='mpv'); c4.number_input('ESR (mm/hr)', 0.0, 200.0, key='esr')
-    with st.expander('3 · Optional: check the printed Hb'):
-        st.number_input('Printed Hb on the report, g/dL (only for the consistency check, never used by the model)',
-                        0.0, 25.0, step=0.1, key='printed')
-    go = st.form_submit_button('Predict', type='primary', use_container_width=True)
+st.session_state.setdefault('lang', 'English')
 
 
+def set_form(values):
+    for k, v in {**DEFAULTS, **values}.items(): st.session_state[k] = v
+    st.session_state.pop('last', None)
+
+
+def form_row(ss):
+    """Form values -> model row. The printed Hb is deliberately not part of it."""
+    v = lambda x: np.nan if x <= 0 else float(x)
+    row = {'RBC_10e6_uL': float(ss.rbc), 'MCV_fL': float(ss.mcv), 'RDW_CV_pct': float(ss.rdw),
+           'WBC_per_cumm': float(ss.wbc), 'PLT_per_cumm': float(ss.plt_), 'Age_Years': float(ss.age),
+           'Sex_Female': int(ss.sex == 'Female'), 'Neut_pct': v(ss.neut), 'Lymph_pct': v(ss.lymph),
+           'Mono_pct': v(ss.mono), 'Eos_pct': v(ss.eos), 'MPV_fL': v(ss.mpv), 'ESR_mm_hr': v(ss.esr)}
+    return row
+
+
+def submit():
+    ss = st.session_state
+    ss['last'] = dict(row=form_row(ss), printed=float(ss.printed),
+                      diff=[ss.neut, ss.lymph, ss.mono, ss.eos])
+
+
+def fill_from_photo():
+    ss = st.session_state; f = ss.get('photo')
+    ss.pop('photo_result', None)
+    if f is None: return
+    try:
+        text, found = ocr.read_image(f)
+    except Exception as e:  # tesseract missing, unreadable image
+        ss['photo_result'] = dict(error=str(e)); return
+    clipped = {}
+    for k, v in found.items():
+        if k in FIELDS:
+            _, lo, hi, _, _ = FIELDS[k]
+            if lo <= v <= hi: clipped[k] = type(DEFAULTS[k])(v)
+        elif k == 'age' and 18 <= v <= 110: clipped[k] = int(v)
+        elif k == 'printed' and 0 < v <= 25: clipped[k] = float(v)
+        elif k == 'sex': clipped[k] = v
+    set_form(clipped)
+    missing = [k for k in REQUIRED if k not in clipped]
+    ss['photo_result'] = dict(text=text, found=clipped, missing=missing)
+    if not missing: submit()
+
+
+# ---------- header ----------
+B = load_bundle(); CLASSES = B['classes']; K_FLAG = B.get('k_flag', 2.5)
+h1, h2 = st.columns([5, 1], vertical_alignment='bottom')
+with h2:
+    st.segmented_control('Language', ['English', 'বাংলা'], key='lang', label_visibility='collapsed')
+LANG = 'bn' if st.session_state.lang == 'বাংলা' else 'en'
+L = lambda key, **kw: i18n.t(key, LANG, **kw)
+with h1:
+    st.title(L('title'))
+    st.caption(L('subtitle'))
+note(L('disclaimer'), ACCENT)
+
+
+# ---------- result pieces ----------
 def bars(items, scale, signed=False, lead=None):
-    # items: (name, value); scale: value that fills the whole bar (or half, when signed)
     out = []
     for n, v in items:
         w = min(abs(v) / scale, 1) * (50 if signed else 100)
@@ -176,66 +158,161 @@ def hb_scale(hb, s, female):
                 f'<span class="band" style="left:{pos(hb - s)}%;width:{pos(hb + s) - pos(hb - s)}%"></span>'
                 f'<span class="dot" style="left:calc({pos(hb)}% - 2px)"></span>'
                 f'<span class="lab mono" style="left:{pos(hb)}%">{hb:.1f} g/dL</span>{ticks}</div>', unsafe_allow_html=True)
-    st.caption(f"WHO cut-offs for {'non-pregnant women' if female else 'men'} (g/dL). "
-               f"Grey band = typical error ±{s:.1f} g/dL")
+    st.caption(L('cut_f' if female else 'cut_m', s=f'{s:.1f}'))
 
 
-if go:
-    ss = st.session_state; v = lambda x: np.nan if x <= 0 else float(x)
-    row = {'RBC_10e6_uL': float(ss.rbc), 'MCV_fL': float(ss.mcv), 'RDW_CV_pct': float(ss.rdw), 'WBC_per_cumm': float(ss.wbc),
-           'PLT_per_cumm': float(ss.plt_), 'Age_Years': float(ss.age), 'Sex_Female': int(ss.sex == 'Female'),
-           'Neut_pct': v(ss.neut), 'Lymph_pct': v(ss.lymph), 'Mono_pct': v(ss.mono), 'Eos_pct': v(ss.eos),
-           'MPV_fL': v(ss.mpv), 'ESR_mm_hr': v(ss.esr)}
-    diff = [ss.neut, ss.lymph, ss.mono, ss.eos]
+@st.cache_data(show_spinner=False)
+def explain(row_items):
+    r = core.predict(load_bundle(), dict(row_items)); return core.shap_top(load_bundle(), r)
+
+
+def show_result(last):
+    row, printed = last['row'], last['printed']
+    assert 'Printed_Hb' not in row and not any('hb' in k.lower() for k in row)  # thesis rule: Hb never goes in
+    r = core.predict(B, row); female = row['Sex_Female'] == 1
+    diff = last['diff']
     if all(x > 0 for x in diff) and not 85 <= sum(diff) <= 105:
-        note(f'The differential count adds up to <span class="mono">{sum(diff):.0f}%</span>. Please check for a typing error', '#CFA54A')
-    r = predict(B, row); female = row['Sex_Female'] == 1
-
+        note(L('diff_warn', v=f'<span class="mono">{sum(diff):.0f}</span>'), '#CFA54A')
     if r['confident']:
-        name = CLASSES[r['stage']]; head, sub = f'{name} · {STAGE_BN.get(name, "")}', 'One stage: the model is confident'
+        name = CLASSES[r['stage']]; head_en = name; sub = L('one_stage')
+        head = f"{i18n.STAGE_BN[name]} · {name}" if LANG == 'bn' else f"{name} · {i18n.STAGE_BN[name]}"
     else:
-        a, name = CLASSES[r['pair'][0]], CLASSES[r['pair'][1]]
-        head = f'{a} or {name} · {STAGE_BN.get(a, "")} অথবা {STAGE_BN.get(name, "")}'
-        sub = 'Two adjacent stages: the model is not sure, the true stage is most likely one of these'
-    st.markdown(f'<div class="card"><p class="k">WHO anemia stage</p><h2>{head}</h2><p class="s">{sub}</p></div>',
+        a, name = CLASSES[r['pair'][0]], CLASSES[r['pair'][1]]; head_en = f'{a} or {name}'; sub = L('two_stage')
+        head = f"{i18n.stage(a, LANG)} {L('or')} {i18n.stage(name, LANG)}"
+    st.markdown(f'<div class="card"><p class="k">{L("stage_k")}</p><h2>{head}</h2><p class="s">{sub}</p></div>',
                 unsafe_allow_html=True)
     st.markdown(f'<div class="stat"><span class="hb mono">{r["hb"]:.1f} g/dL</span>'
-                f'<span class="m">Estimated Hb, typical error <span class="mono">±{r["sigma"]:.1f}</span></span></div>'
-                f'<div class="stat"><span class="m">Anemia <b>{"yes" if r["anemia"] else "no"}</b> · '
-                f'<span class="mono">{r["anemia_p"]:.0%}</span> probability</span>'
-                f'<span class="m">{"13 inputs (set C)" if r["mode"] == "C" else "7 inputs (set A)"}</span></div>',
+                f'<span class="m">{L("est_hb")} <span class="mono">±{r["sigma"]:.1f}</span></span></div>'
+                f'<div class="stat"><span class="m">{L("anemia")} <b>{L("yes") if r["anemia"] else L("no")}</b> · '
+                f'<span class="mono">{r["anemia_p"]:.0%}</span> {L("prob")}</span>'
+                f'<span class="m">{L("inputs_c") if r["mode"] == "C" else L("inputs_a")}</span></div>',
                 unsafe_allow_html=True)
     hb_scale(r['hb'], r['sigma'], female)
 
-    if ss.printed > 0:
-        z = (ss.printed - r['hb']) / r['sigma']
-        msg = f'Printed Hb <span class="mono">{ss.printed:.1f}</span> vs estimated <span class="mono">{r["hb"]:.1f} g/dL</span> (<span class="mono">z = {z:+.1f}</span>)'
-        if abs(z) > K_FLAG: note(f'<b>Flag:</b> {msg}. The printed Hb does not fit the rest of the report, please re-check it', ACCENT, 'flag')
-        else: note(f'{msg}, consistent with the rest of the report', UP)
+    z = flag = None
+    if printed > 0:
+        z = (printed - r['hb']) / r['sigma']; flag = abs(z) > K_FLAG
+        m = L('printed_vs', p=f'<span class="mono">{printed:.1f}</span>', e=f'<span class="mono">{r["hb"]:.1f}</span>',
+              z=f'<span class="mono">z = {z:+.1f}</span>')
+        if flag: note(L('flag', m=m), ACCENT, 'flag')
+        else: note(L('consistent', m=m), UP)
 
-    t1, t2, t3 = st.tabs(['Stage probabilities', 'Why this result?', 'Each model'])
+    t1, t2, t3 = st.tabs([L('t_prob'), L('t_why'), L('t_models')])
     with t1:
-        bars(list(zip(CLASSES, r['prob'])), 1.0, lead=CLASSES[int(np.argmax(r['prob']))])
+        lead = CLASSES[int(np.argmax(r['prob']))]
+        bars([(i18n.stage(c, LANG), p) for c, p in zip(CLASSES, r['prob'])], 1.0, lead=i18n.stage(lead, LANG))
     with t2:
-        with st.spinner('Explaining…'):
-            top = shap_top(B, r)
+        with st.spinner(L('explaining')):
+            top = explain(tuple(row.items()))
         bars(top, max(abs(x) for _, x in top) or 1, signed=True)
-        st.caption('SHAP, top 5 inputs, in g/dL of estimated Hb. Green pushes Hb up (less anemia), red pushes it down. '
-                   'SHAP explains the model, not the cause of anemia')
+        st.caption(L('shap_cap'))
     with t3:
-        st.dataframe(pd.Series(r['member_hb'], name='Hb (g/dL)').round(2), use_container_width=True)
-        st.caption('The final estimate is the mean of these four models')
+        st.dataframe(pd.Series(r['member_hb'], name='Hb (g/dL)').round(2), width='stretch')
+        st.caption(L('models_cap'))
 
-with st.expander('About this model'):
-    st.markdown(
-        '- **Data:** 1,185 OCR-digitised CBC reports from Bangladeshi laboratories.\n'
-        '- **Model:** mean of Ridge, SVR, XGBoost and a Gaussian process, which estimates Hb and maps it to the WHO stage.\n'
-        '- **Cross-validated results:** stage accuracy 84.3% (macro-F1 0.825); anemia yes/no accuracy 92.5% '
-        '(sensitivity 0.949, specificity 0.883, AUC 0.977); Hb error 0.375 g/dL on average; 81.3% on a laboratory '
-        'the model never saw.\n'
-        '- **Never used as input:** Hb, MCH, MCHC, HCT and RDW-SD.\n'
-        '- **Limits:** adults (18+) only; pregnancy is not handled; values outside the training range are less reliable.')
+    kw = dict(r=r, row=row, classes=CLASSES, labels=B['nice_in'], stage_text=head_en,
+              printed=printed or None, z=z, flag=flag, shap=top)
+    d1, d2 = st.columns(2)
+    d1.download_button(L('dl_pdf'), report.build(**kw, fmt='pdf'), 'anemia_result.pdf', 'application/pdf',
+                       width='stretch', icon=':material/picture_as_pdf:')
+    d2.download_button(L('dl_png'), report.build(**kw, fmt='png'), 'anemia_result.png', 'image/png',
+                       width='stretch', icon=':material/image:')
+    if LANG == 'bn': st.caption(L('dl_note'))
 
+
+# ---------- tabs ----------
+tab_one, tab_batch, tab_photo = st.tabs([L('tab_one'), L('tab_batch'), L('tab_photo')])
+
+with tab_one:
+    left, right = st.columns([5, 6], gap='large')
+    with left:
+        st.write(L('examples'))
+        ec = st.columns(2)
+        for i, (k, ex) in enumerate(EXAMPLES.items()):
+            ec[i % 2].button(L(k), on_click=set_form, args=(ex,), width='stretch', key=f'b_{k}')
+        ec[1].button(L('clear'), on_click=set_form, args=({},), width='stretch', key='b_clear')
+        with st.form('cbc', border=True):
+            st.markdown(f"##### {L('sec1')}")
+            c1, c2 = st.columns(2)
+            c1.radio(L('sex'), ['Female', 'Male'], key='sex', format_func=lambda x: L(x), horizontal=True)
+            c2.number_input(L('age'), 18, 110, key='age')
+            for i, k in enumerate(['rbc', 'mcv', 'rdw', 'wbc', 'plt_']):
+                lab, lo, hi, step, typ = FIELDS[k]
+                (c1 if i % 2 == 0 else c2).number_input(lab, lo, hi, step=step, key=k, help=f"{L('typical')}: {typ}")
+            with st.expander(L('sec2')):
+                st.caption(L('sec2_help'))
+                c3, c4 = st.columns(2)
+                for i, k in enumerate(['neut', 'lymph', 'mono', 'eos', 'mpv', 'esr']):
+                    lab, lo, hi, step, _ = FIELDS[k]
+                    (c3 if i % 2 == 0 else c4).number_input(lab, lo, hi, step=step, key=k)
+            with st.expander(L('sec3')):
+                st.number_input(L('printed_lab'), 0.0, 25.0, step=0.1, key='printed')
+            st.form_submit_button(L('predict'), type='primary', width='stretch', on_click=submit)
+    with right:
+        if 'last' in st.session_state: show_result(st.session_state['last'])
+        else: st.markdown(f'<div class="empty">{L("empty")}</div>', unsafe_allow_html=True)
+
+with tab_batch:
+    st.write(L('b_intro')); st.caption(L('b_cols'))
+    st.download_button(L('b_template'), core.template_csv(), 'cbc_template.csv', 'text/csv', icon=':material/download:')
+    up = st.file_uploader(L('b_upload'), type=['csv'], key='batch')
+    if up is not None:
+        try:
+            df = pd.read_csv(up)
+        except Exception:
+            note(L('b_bad_file'), ACCENT, 'flag'); df = None
+        if df is not None:
+            rows, errors = core.batch_rows(df)
+            if errors:
+                with st.expander(L('b_errors', n=len(errors)), expanded=not rows):
+                    st.code('\n'.join(errors), language=None)
+            if not rows:
+                note(L('b_none'), ACCENT, 'flag')
+            else:
+                out = []
+                for label, row, printed in rows:
+                    r = core.predict(B, row)
+                    stg = CLASSES[r['stage']] if r['confident'] else f"{CLASSES[r['pair'][0]]} or {CLASSES[r['pair'][1]]}"
+                    z = (printed - r['hb']) / r['sigma'] if printed == printed else np.nan
+                    out.append({'ID': label, 'Stage': stg, 'Estimated_Hb': round(r['hb'], 2),
+                                'Anemia': 'yes' if r['anemia'] else 'no', 'Anemia_prob': round(r['anemia_p'], 3),
+                                'Inputs': 'set C' if r['mode'] == 'C' else 'set A',
+                                'Printed_Hb': printed, 'z': round(z, 2) if z == z else np.nan,
+                                'Flag': bool(z == z and abs(z) > K_FLAG)})
+                res = pd.DataFrame(out)
+                k1, k2, k3 = st.columns(3)
+                for col, val, lab in [(k1, len(res), L('b_reports')), (k2, int((res.Anemia == 'yes').sum()), L('b_anemia')),
+                                      (k3, int(res.Flag.sum()), L('b_flags'))]:
+                    col.markdown(f'<div class="kpi mono">{val}</div><div class="kpi-l">{lab.strip()}</div>', unsafe_allow_html=True)
+                if res.Flag.any():
+                    st.markdown(f"##### {L('b_flag_list')}")
+                    st.dataframe(res[res.Flag][['ID', 'Printed_Hb', 'Estimated_Hb', 'z', 'Stage']], hide_index=True,
+                                 width='stretch')
+                st.markdown(f"##### {L('b_all')}")
+                st.dataframe(res, hide_index=True, width='stretch')
+                st.download_button(L('b_dl'), res.to_csv(index=False), 'anemia_results.csv', 'text/csv',
+                                   icon=':material/download:')
+
+with tab_photo:
+    st.write(L('p_intro'))
+    note(L('p_hb'), MUTED); st.caption(L('p_privacy'))
+    st.file_uploader(L('p_upload'), type=['jpg', 'jpeg', 'png', 'webp'], key='photo')
+    st.button(L('p_read'), type='primary', on_click=fill_from_photo, disabled=st.session_state.get('photo') is None)
+    pr = st.session_state.get('photo_result')
+    if pr:
+        if 'error' in pr:
+            note(L('p_fail', e=pr['error']), ACCENT, 'flag')
+        else:
+            note(L('p_partial') if pr['missing'] else L('p_ok'), '#CFA54A' if pr['missing'] else UP)
+            names = {'sex': L('sex'), 'age': L('age'), 'printed': 'Printed Hb (g/dL)', **{k: v[0] for k, v in FIELDS.items()}}
+            if pr['found']:
+                st.markdown(f"##### {L('p_found')}")
+                st.dataframe(pd.DataFrame([(names[k], v) for k, v in pr['found'].items()], columns=['', 'Value']),
+                             hide_index=True, width='stretch')
+            if pr['missing']: st.caption(L('p_missing', v=', '.join(names[k] for k in pr['missing'])))
+            with st.expander(L('p_text')): st.code(pr['text'] or '-', language=None)
+
+with st.expander(L('about')):
+    st.markdown(L('about_md'))
 st.divider()
-st.caption('Thesis project · Daffodil International University, Dept. of CSE · Supervisor: Md Masum Billah  \n'
-           'Research prototype, not a medical diagnosis. Hb, MCH, MCHC, HCT and RDW-SD are never used as input')
+st.caption(L('footer'))

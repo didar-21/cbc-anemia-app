@@ -13,3 +13,12 @@
    - Click **Deploy**.
 
 The bundle contains no patient rows (only the fitted models, the decision rules and the median of each input).
+
+## Files
+
+- `app.py`: the page (three tabs: one report, many reports as CSV, from a photo; English and Bangla)
+- `core.py`: model code, the same functions as the notebook, plus the batch CSV checks
+- `i18n.py`: every interface string in English and Bangla
+- `report.py`: the one-page PDF/PNG result
+- `ocr.py`: reads a report photo with Tesseract. Hb from the photo only feeds the printed-Hb check, never the model. Run `python ocr.py` for its self-check
+- `packages.txt`: tells Streamlit Cloud to install Tesseract
