@@ -7,6 +7,11 @@ S = {
                    '<b>Research prototype, not a medical diagnosis.</b> এটা গবেষণার নমুনা, রোগ নির্ণয় নয়। আসল রিপোর্টের জন্য ডাক্তারের সঙ্গে কথা বলুন'),
     'tab_one': ('One report', 'একটি রিপোর্ট'), 'tab_batch': ('Many reports (CSV)', 'অনেক রিপোর্ট (CSV)'),
     'tab_photo': ('From a photo', 'ছবি থেকে'),
+    'h_stage': ('stage accuracy', 'stage নির্ভুলতা'), 'h_anemia': ('anemia yes/no', 'anemia হ্যাঁ/না'),
+    'h_reports': ('Bangladeshi reports', 'বাংলাদেশি রিপোর্ট'), 'h_hb': ('Hb inputs', 'Hb input'),
+    'step1': ('Type the values, pick an example, or read them from a photo', 'মান টাইপ করুন, উদাহরণ বেছে নিন, বা ছবি থেকে পড়ুন'),
+    'step2': ('Press Predict', '"ফলাফল দেখুন" চাপুন'),
+    'step3': ('See the stage, the estimated Hb and why, then download the report', 'Stage, অনুমিত Hb আর কারণ দেখুন, তারপর রিপোর্ট ডাউনলোড করুন'),
     'examples': ('Try an example', 'উদাহরণ দেখুন'),
     'ex_a': ('Microcytic, female', 'ছোট RBC, নারী'), 'ex_c': ('Full report, male', 'পূর্ণ রিপোর্ট, পুরুষ'),
     'ex_flag': ('Printed Hb check', 'ছাপা Hb যাচাই'), 'clear': ('Clear', 'মুছুন'),
@@ -65,9 +70,10 @@ S = {
     'b_all': ('All results', 'সব ফলাফল'), 'b_dl': ('Download results CSV', 'ফলাফল CSV ডাউনলোড'),
     'b_none': ('No row could be used', 'কোনো সারি ব্যবহার করা যায়নি'),
     # photo
-    'p_intro': ('Upload a clear photo or scan of one CBC report. The app reads the values and fills the form, '
-                'check them before you trust the result',
-                'একটি CBC রিপোর্টের পরিষ্কার ছবি বা scan আপলোড করুন। App মানগুলো পড়ে form পূরণ করবে, ফলাফলের আগে মানগুলো মিলিয়ে নিন'),
+    'p_intro': ('Upload a sharp, straight photo or scan of one CBC report. The app reads what it can and fills the form. '
+                'Phone photos are often read only in part, so always check the values',
+                'একটি CBC রিপোর্টের পরিষ্কার, সোজা ছবি বা scan আপলোড করুন। App যতটা পারে পড়ে form পূরণ করবে। '
+                'মোবাইলের ছবি প্রায়ই আংশিক পড়া হয়, তাই মানগুলো সবসময় মিলিয়ে নিন'),
     'p_hb': ('Hb read from the photo goes only into the printed-Hb check, never into the model. '
              'MCH, MCHC, HCT and RDW-SD are ignored',
              'ছবি থেকে পড়া Hb শুধু ছাপা Hb যাচাইয়ে যায়, model-এ কখনো নয়। MCH, MCHC, HCT আর RDW-SD বাদ দেওয়া হয়'),
@@ -76,8 +82,8 @@ S = {
     'p_upload': ('Upload a report photo', 'রিপোর্টের ছবি আপলোড'), 'p_read': ('Read photo and fill the form', 'ছবি পড়ে form পূরণ করুন'),
     'p_found': ('Read from the photo', 'ছবি থেকে পড়া মান'),
     'p_missing': ('Not found, please type these in the first tab: {v}', 'পাওয়া যায়নি, প্রথম ট্যাবে টাইপ করুন: {v}'),
-    'p_ok': ('The form is filled and the result is ready in the "One report" tab',
-             'Form পূরণ হয়েছে, ফলাফল "একটি রিপোর্ট" ট্যাবে আছে'),
+    'p_ok': ('All required values were found. Check them against the photo, then press Predict in the "One report" tab',
+             'সব আবশ্যক মান পাওয়া গেছে। ছবির সঙ্গে মিলিয়ে "একটি রিপোর্ট" ট্যাবে "ফলাফল দেখুন" চাপুন'),
     'p_partial': ('The form is partly filled. Open the "One report" tab, add the missing values and press Predict',
                   'Form আংশিক পূরণ হয়েছে। "একটি রিপোর্ট" ট্যাবে বাকি মান দিয়ে "ফলাফল দেখুন" চাপুন'),
     'p_fail': ('Could not read the photo: {e}', 'ছবি পড়া যায়নি: {e}'),

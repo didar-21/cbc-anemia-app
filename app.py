@@ -46,7 +46,17 @@ h1{font-weight:500 !important;letter-spacing:-.01em;font-size:2.2rem !important}
 .card{border-radius:12px;padding:20px 24px;margin:0 0 16px;background:#fff;border:1px solid rgba(31,29,27,.08);box-shadow:inset 4px 0 0 #8E2430}
 .card .k{margin:0;font-size:.85rem;color:#6B645E}.card h2{margin:4px 0;padding:0;font-size:2rem;font-weight:500;color:#1F1D1B}
 .card .s{margin:0;color:#6B645E;font-size:.9rem}
-.empty{border:1px dashed rgba(31,29,27,.2);border-radius:12px;padding:48px 24px;text-align:center;color:#6B645E}
+.empty{border:1px dashed rgba(31,29,27,.2);border-radius:12px;padding:40px 32px;color:#6B645E}
+.empty p{margin:24px 0 12px;color:#1F1D1B}.empty ol{list-style:none;padding:0;margin:0}
+.empty li{display:flex;gap:12px;margin:8px 0;font-size:.92rem}
+.empty li .mono{flex:none;width:24px;height:24px;border-radius:12px;background:#F1EFEC;color:#8E2430;text-align:center;line-height:24px;font-size:.8rem}
+.ghost{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#8E2430 0 28%,#C4743F 28% 50%,#CFA54A 50% 57%,#5E8A6A 57%);opacity:.35}
+.ghost span{position:absolute;left:44%;top:-8px;width:4px;height:28px;border-radius:2px;background:#1F1D1B;opacity:.6}
+.hero{display:flex;flex-wrap:wrap;gap:8px 24px;margin:4px 0 8px;font-size:.88rem;color:#6B645E}
+.hero b{color:#8E2430;font-weight:500;font-size:1rem;margin-right:4px}
+.mix{display:flex;height:16px;border-radius:8px;overflow:hidden;gap:2px;margin:8px 0}
+.leg{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:.88rem;color:#6B645E;margin-bottom:24px}
+.leg i{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:8px}
 .stat{display:flex;align-items:baseline;gap:24px;flex-wrap:wrap;margin:4px 0 8px}
 .stat .hb{font-size:2.4rem;font-weight:500}.stat .m{color:#6B645E;font-size:.9rem}
 .scale{position:relative;height:12px;border-radius:6px;margin:36px 0 28px}
@@ -118,7 +128,6 @@ def fill_from_photo():
     set_form(clipped)
     missing = [k for k in REQUIRED if k not in clipped]
     ss['photo_result'] = dict(text=text, found=clipped, missing=missing)
-    if not missing: submit()
 
 
 # ---------- header ----------
@@ -131,6 +140,9 @@ L = lambda key, **kw: i18n.t(key, LANG, **kw)
 with h1:
     st.title(L('title'))
     st.caption(L('subtitle'))
+    st.markdown('<div class="hero">' + ''.join(f'<span><b class="mono">{v}</b> {L(k)}</span>' for v, k in
+                [('84.3%', 'h_stage'), ('92.5%', 'h_anemia'), ('1,185', 'h_reports'), ('0', 'h_hb')]) + '</div>',
+                unsafe_allow_html=True)
 note(L('disclaimer'), ACCENT)
 
 
@@ -250,7 +262,10 @@ with tab_one:
             st.form_submit_button(L('predict'), type='primary', width='stretch', on_click=submit)
     with right:
         if 'last' in st.session_state: show_result(st.session_state['last'])
-        else: st.markdown(f'<div class="empty">{L("empty")}</div>', unsafe_allow_html=True)
+        else:
+            steps = ''.join(f'<li><span class="mono">{i}</span>{L(k)}</li>' for i, k in enumerate(['step1', 'step2', 'step3'], 1))
+            st.markdown(f'<div class="empty"><div class="ghost"><span></span></div><p>{L("empty")}</p><ol>{steps}</ol></div>',
+                        unsafe_allow_html=True)
 
 with tab_batch:
     st.write(L('b_intro')); st.caption(L('b_cols'))
@@ -280,6 +295,12 @@ with tab_batch:
                                 'Printed_Hb': printed, 'z': round(z, 2) if z == z else np.nan,
                                 'Flag': bool(z == z and abs(z) > K_FLAG)})
                 res = pd.DataFrame(out)
+                mix = res.Stage.str.split(' or ').str[-1].value_counts()
+                seg = ''.join(f'<span style="flex:{mix.get(c, 0)};background:{STAGE_COLOR[c]}" title="{c}"></span>'
+                              for c in CLASSES if mix.get(c, 0))
+                leg = ''.join(f'<span><i style="background:{STAGE_COLOR[c]}"></i>{i18n.stage(c, LANG)} '
+                              f'<b class="mono">{mix.get(c, 0)}</b></span>' for c in CLASSES)
+                st.markdown(f'<div class="mix">{seg}</div><div class="leg">{leg}</div>', unsafe_allow_html=True)
                 k1, k2, k3 = st.columns(3)
                 for col, val, lab in [(k1, len(res), L('b_reports')), (k2, int((res.Anemia == 'yes').sum()), L('b_anemia')),
                                       (k3, int(res.Flag.sum()), L('b_flags'))]:
@@ -305,11 +326,14 @@ with tab_photo:
         else:
             note(L('p_partial') if pr['missing'] else L('p_ok'), '#CFA54A' if pr['missing'] else UP)
             names = {'sex': L('sex'), 'age': L('age'), 'printed': 'Printed Hb (g/dL)', **{k: v[0] for k, v in FIELDS.items()}}
-            if pr['found']:
-                st.markdown(f"##### {L('p_found')}")
-                st.dataframe(pd.DataFrame([(names[k], v) for k, v in pr['found'].items()], columns=['', 'Value']),
-                             hide_index=True, width='stretch')
-            if pr['missing']: st.caption(L('p_missing', v=', '.join(names[k] for k in pr['missing'])))
+            pl, pr_ = st.columns([1, 1], gap='large')
+            if st.session_state.get('photo') is not None: pl.image(st.session_state['photo'], width='stretch')
+            with pr_:
+                st.markdown(f"##### {L('p_found')} · <span class='mono'>{len(pr['found'])}/14</span>", unsafe_allow_html=True)
+                if pr['found']:
+                    st.dataframe(pd.DataFrame([(names[k], v) for k, v in pr['found'].items()], columns=['', 'Value']),
+                                 hide_index=True, width='stretch')
+                if pr['missing']: st.caption(L('p_missing', v=', '.join(names[k] for k in pr['missing'])))
             with st.expander(L('p_text')): st.code(pr['text'] or '-', language=None)
 
 with st.expander(L('about')):
