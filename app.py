@@ -97,7 +97,8 @@ for k, v in DEFAULTS.items(): st.session_state.setdefault(k, v)
 st.session_state.setdefault('lang', 'English')
 
 
-def set_form(values):
+def set_form(values, ex=None):
+    st.session_state['ex_sel'] = ex
     for k, v in {**DEFAULTS, **values}.items(): st.session_state[k] = v
     st.session_state.pop('last', None)
 
@@ -261,7 +262,8 @@ if PAGE == 'one':
         st.write(L('examples'))
         ec = st.columns(2)
         for i, (k, ex) in enumerate(EXAMPLES.items()):
-            ec[i % 2].button(L(k), on_click=set_form, args=(ex,), width='stretch', key=f'b_{k}')
+            ec[i % 2].button(L(k), on_click=set_form, args=(ex, k), width='stretch', key=f'b_{k}',
+                             type='primary' if st.session_state.get('ex_sel') == k else 'secondary')
         st.button(L('clear'), on_click=set_form, args=({},), key='b_clear', type='tertiary')
         with st.form('cbc', border=True):
             st.markdown(f"##### {L('sec1')}")
