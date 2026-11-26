@@ -77,35 +77,47 @@ def shap_top(B, r, n_perm=40, seed=42):
 
 
 # ---------- page ----------
-STAGE_COLOR = {'Normal': '#2E7D4F', 'Mild': '#C98A12', 'Moderate': '#D2611C', 'Severe': '#B4232A'}
+STAGE_COLOR = {'Normal': '#5E8A6A', 'Mild': '#CFA54A', 'Moderate': '#C4743F', 'Severe': '#8E2430'}
+ACCENT, MUTED, UP = '#8E2430', '#C9C3BC', '#5E8A6A'
 EXAMPLES = {  # the three test reports from the thesis check
     'Microcytic, female': dict(sex='Female', age=28, rbc=3.9, mcv=76.0, rdw=17.5, wbc=9000, plt_=380000),
     'Full report, male': dict(sex='Male', age=45, rbc=4.1, mcv=88.0, rdw=15.8, wbc=7500, plt_=250000,
                               neut=62.0, lymph=30.0, mono=5.0, eos=3.0, mpv=10.0, esr=35.0),
-    'Suspicious printed Hb': dict(sex='Female', age=35, rbc=3.5, mcv=82.0, rdw=14.5, wbc=7000, plt_=260000, printed=14.7),
+    'Printed Hb check': dict(sex='Female', age=35, rbc=3.5, mcv=82.0, rdw=14.5, wbc=7000, plt_=260000, printed=14.7),
 }
 DEFAULTS = dict(sex='Female', age=30, rbc=3.9, mcv=80.0, rdw=16.5, wbc=8000, plt_=320000,
                 neut=0.0, lymph=0.0, mono=0.0, eos=0.0, mpv=0.0, esr=0.0, printed=0.0)
 
-st.set_page_config(page_title='Anemia stage without Hb', page_icon='🩸', layout='centered')
+st.set_page_config(page_title='Anemia stage without Hb', page_icon=':material/bloodtype:', layout='centered')
 st.markdown("""<style>
-.block-container{padding-top:2rem;max-width:820px}
-.card{border-radius:14px;padding:18px 22px;margin:4px 0 14px;color:#fff}
-.card h2{margin:0;font-size:1.9rem;color:#fff}.card p{margin:4px 0 0;opacity:.92}
-.scale{position:relative;height:16px;border-radius:8px;margin:30px 0 26px}
-.scale .band{position:absolute;top:-4px;height:24px;border-radius:6px;background:rgba(31,26,23,.18)}
-.scale .dot{position:absolute;top:-7px;width:4px;height:30px;background:#1F1A17;border-radius:2px}
-.scale .lab{position:absolute;top:-26px;font-size:.8rem;font-weight:600;transform:translateX(-50%);white-space:nowrap}
-.scale .tick{position:absolute;top:20px;font-size:.72rem;color:#6b625c;transform:translateX(-50%)}
-.row{display:flex;align-items:center;gap:10px;margin:5px 0;font-size:.9rem}
-.row .n{width:150px;flex:none}.row .t{flex:1;background:#EDE7E1;border-radius:5px;height:12px;position:relative}
-.row .f{height:12px;border-radius:5px}.row .v{width:58px;text-align:right;font-variant-numeric:tabular-nums}
-.mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#9c918a}
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap');
+.block-container{padding-top:32px;max-width:820px}
+h1{font-weight:500 !important;letter-spacing:-.01em}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.note{display:flex;gap:12px;align-items:baseline;padding:12px 16px;border-radius:10px;background:#F1EFEC;margin:8px 0 16px;font-size:.92rem}
+.note .d{flex:none;width:8px;height:8px;border-radius:4px;transform:translateY(-1px)}
+.note.flag{background:#F6ECEC;box-shadow:inset 3px 0 0 #8E2430}
+.card{border-radius:12px;padding:20px 24px;margin:8px 0 16px;background:#fff;border:1px solid rgba(31,29,27,.08);box-shadow:inset 4px 0 0 #8E2430}
+.card .k{margin:0;font-size:.85rem;color:#6B645E}.card h2{margin:4px 0;padding:0;font-size:2rem;font-weight:500;color:#1F1D1B}
+.card .s{margin:0;color:#6B645E;font-size:.9rem}
+.stat{display:flex;align-items:baseline;gap:24px;flex-wrap:wrap;margin:4px 0 8px}
+.stat .hb{font-size:2.4rem;font-weight:500}.stat .m{color:#6B645E;font-size:.9rem}
+.scale{position:relative;height:12px;border-radius:6px;margin:36px 0 28px}
+.scale .band{position:absolute;top:-4px;height:20px;border-radius:6px;background:rgba(31,29,27,.16)}
+.scale .dot{position:absolute;top:-8px;width:4px;height:28px;background:#1F1D1B;border-radius:2px}
+.scale .lab{position:absolute;top:-32px;font-size:.8rem;font-weight:500;transform:translateX(-50%);white-space:nowrap}
+.scale .tick{position:absolute;top:16px;font-size:.72rem;color:#6B645E;transform:translateX(-50%)}
+.row{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:.9rem}
+.row .n{width:152px;flex:none}.row .t{flex:1;background:#ECE9E5;border-radius:4px;height:8px;position:relative}
+.row .f{height:8px;border-radius:4px}.row .v{width:60px;text-align:right}
+.mid{position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#A39B94}
 </style>""", unsafe_allow_html=True)
+def note(text, color='#A39B94', kind=''):
+    st.markdown(f'<div class="note {kind}"><span class="d" style="background:{color}"></span><span>{text}</span></div>', unsafe_allow_html=True)
 
-st.title('🩸 Anemia stage from a CBC report, without Hb')
+st.title('Anemia stage from a CBC report, without Hb')
 st.caption('রক্তের CBC রিপোর্ট থেকে Hb ছাড়াই anemia-র WHO stage অনুমান')
-st.warning('**Research prototype, not a medical diagnosis.** Talk to a doctor about any real report.', icon='⚠️')
+note('<b>Research prototype, not a medical diagnosis.</b> Talk to a doctor about any real report', ACCENT)
 
 if not os.path.exists(os.path.join(HERE, 'model_bundle.joblib')):
     st.error('model_bundle.joblib not found. Run Section 24 of the notebook and put the file next to app.py.'); st.stop()
@@ -114,7 +126,7 @@ B = load_bundle(); CLASSES = B['classes']; K_FLAG = B.get('k_flag', 2.5)
 for k, v in DEFAULTS.items(): st.session_state.setdefault(k, v)
 def load_example(ex):
     for k, v in {**DEFAULTS, **ex}.items(): st.session_state[k] = v
-st.write('**Try an example:**')
+st.write('Try an example')
 ec = st.columns(len(EXAMPLES) + 1)
 for col, (name, ex) in zip(ec, EXAMPLES.items()): col.button(name, on_click=load_example, args=(ex,), use_container_width=True)
 ec[-1].button('Clear', on_click=load_example, args=({},), use_container_width=True)
@@ -129,7 +141,7 @@ with st.form('cbc'):
     c2.number_input('WBC (/cumm)', 500, 100000, step=100, key='wbc', help='Typical adult: 4,000–11,000')
     c1.number_input('Platelets (/cumm)', 5000, 1500000, step=1000, key='plt_', help='Typical adult: 150,000–450,000')
     with st.expander('2 · Optional: differential count, MPV, ESR (uses the 13-input model)'):
-        st.caption('Leave 0 if a value is not on the report.')
+        st.caption('Leave 0 if a value is not on the report')
         c3, c4 = st.columns(2)
         c3.number_input('Neutrophils %', 0.0, 100.0, key='neut'); c4.number_input('Lymphocytes %', 0.0, 100.0, key='lymph')
         c3.number_input('Monocytes %', 0.0, 100.0, key='mono'); c4.number_input('Eosinophils %', 0.0, 100.0, key='eos')
@@ -140,17 +152,17 @@ with st.form('cbc'):
     go = st.form_submit_button('Predict', type='primary', use_container_width=True)
 
 
-def bars(items, scale, signed=False):
+def bars(items, scale, signed=False, lead=None):
     # items: (name, value); scale: value that fills the whole bar (or half, when signed)
     out = []
     for n, v in items:
         w = min(abs(v) / scale, 1) * (50 if signed else 100)
         left = (50 if v >= 0 else 50 - w) if signed else 0
-        col = ('#2E7D4F' if v >= 0 else '#B4232A') if signed else STAGE_COLOR.get(n, '#B4232A')
+        col = (UP if v >= 0 else ACCENT) if signed else (ACCENT if n == lead else MUTED)
         val = f'{v:+.2f}' if signed else f'{v:.0%}'
         out.append(f'<div class="row"><span class="n">{n}</span><span class="t">{"<span class=mid></span>" if signed else ""}'
                    f'<span class="f" style="position:absolute;left:{left}%;width:{w}%;background:{col}"></span></span>'
-                   f'<span class="v">{val}</span></div>')
+                   f'<span class="v mono">{val}</span></div>')
     st.markdown(''.join(out), unsafe_allow_html=True)
 
 
@@ -159,13 +171,13 @@ def hb_scale(hb, s, female):
     cut = 12.0 if female else 13.0
     segs = [(lo, 8, 'Severe'), (8, 11, 'Moderate'), (11, cut, 'Mild'), (cut, hi, 'Normal')]
     grad = ','.join(f'{STAGE_COLOR[n]} {pos(a)}%,{STAGE_COLOR[n]} {pos(b)}%' for a, b, n in segs)
-    ticks = ''.join(f'<span class="tick" style="left:{pos(x)}%">{x:g}</span>' for x in (8, 11, cut))
+    ticks = ''.join(f'<span class="tick mono" style="left:{pos(x)}%">{x:g}</span>' for x in (8, 11, cut))
     st.markdown(f'<div class="scale" style="background:linear-gradient(90deg,{grad})">'
                 f'<span class="band" style="left:{pos(hb - s)}%;width:{pos(hb + s) - pos(hb - s)}%"></span>'
                 f'<span class="dot" style="left:calc({pos(hb)}% - 2px)"></span>'
-                f'<span class="lab" style="left:{pos(hb)}%">{hb:.1f} g/dL</span>{ticks}</div>', unsafe_allow_html=True)
+                f'<span class="lab mono" style="left:{pos(hb)}%">{hb:.1f} g/dL</span>{ticks}</div>', unsafe_allow_html=True)
     st.caption(f"WHO cut-offs for {'non-pregnant women' if female else 'men'} (g/dL). "
-               f"Grey band = typical error ±{s:.1f} g/dL.")
+               f"Grey band = typical error ±{s:.1f} g/dL")
 
 
 if go:
@@ -176,41 +188,43 @@ if go:
            'MPV_fL': v(ss.mpv), 'ESR_mm_hr': v(ss.esr)}
     diff = [ss.neut, ss.lymph, ss.mono, ss.eos]
     if all(x > 0 for x in diff) and not 85 <= sum(diff) <= 105:
-        st.warning(f'The differential count adds up to {sum(diff):.0f}%. Please check for a typing error.')
+        note(f'The differential count adds up to <span class="mono">{sum(diff):.0f}%</span>. Please check for a typing error', '#CFA54A')
     r = predict(B, row); female = row['Sex_Female'] == 1
 
     if r['confident']:
-        name = CLASSES[r['stage']]; head, sub = f'{name} · {STAGE_BN.get(name, "")}', 'One stage: the model is confident.'
+        name = CLASSES[r['stage']]; head, sub = f'{name} · {STAGE_BN.get(name, "")}', 'One stage: the model is confident'
     else:
         a, name = CLASSES[r['pair'][0]], CLASSES[r['pair'][1]]
         head = f'{a} or {name} · {STAGE_BN.get(a, "")} অথবা {STAGE_BN.get(name, "")}'
-        sub = 'Two adjacent stages: the model is not sure. The true stage is most likely one of these.'
-    st.markdown(f'<div class="card" style="background:{STAGE_COLOR[name]}"><p>WHO anemia stage</p><h2>{head}</h2><p>{sub}</p></div>',
+        sub = 'Two adjacent stages: the model is not sure, the true stage is most likely one of these'
+    st.markdown(f'<div class="card"><p class="k">WHO anemia stage</p><h2>{head}</h2><p class="s">{sub}</p></div>',
                 unsafe_allow_html=True)
-    m1, m2, m3 = st.columns(3)
-    m1.metric('Estimated Hb', f"{r['hb']:.1f} g/dL", help=f"Typical error ± {r['sigma']:.1f} g/dL")
-    m2.metric('Anemia', 'YES' if r['anemia'] else 'NO'); m2.caption(f"{r['anemia_p']:.0%} probability of anemia")
-    m3.metric('Inputs used', 'Set C (13)' if r['mode'] == 'C' else 'Set A (7)')
+    st.markdown(f'<div class="stat"><span class="hb mono">{r["hb"]:.1f} g/dL</span>'
+                f'<span class="m">Estimated Hb, typical error <span class="mono">±{r["sigma"]:.1f}</span></span></div>'
+                f'<div class="stat"><span class="m">Anemia <b>{"yes" if r["anemia"] else "no"}</b> · '
+                f'<span class="mono">{r["anemia_p"]:.0%}</span> probability</span>'
+                f'<span class="m">{"13 inputs (set C)" if r["mode"] == "C" else "7 inputs (set A)"}</span></div>',
+                unsafe_allow_html=True)
     hb_scale(r['hb'], r['sigma'], female)
 
     if ss.printed > 0:
         z = (ss.printed - r['hb']) / r['sigma']
-        msg = f"Printed Hb {ss.printed:.1f} vs estimated {r['hb']:.1f} g/dL (z = {z:+.1f})"
-        if abs(z) > K_FLAG: st.error(f'**FLAG:** {msg}. The printed Hb does not fit the rest of the report; please re-check it.', icon='🚩')
-        else: st.success(f'{msg}: consistent with the rest of the report.', icon='✅')
+        msg = f'Printed Hb <span class="mono">{ss.printed:.1f}</span> vs estimated <span class="mono">{r["hb"]:.1f} g/dL</span> (<span class="mono">z = {z:+.1f}</span>)'
+        if abs(z) > K_FLAG: note(f'<b>Flag:</b> {msg}. The printed Hb does not fit the rest of the report, please re-check it', ACCENT, 'flag')
+        else: note(f'{msg}, consistent with the rest of the report', UP)
 
     t1, t2, t3 = st.tabs(['Stage probabilities', 'Why this result?', 'Each model'])
     with t1:
-        bars(list(zip(CLASSES, r['prob'])), 1.0)
+        bars(list(zip(CLASSES, r['prob'])), 1.0, lead=CLASSES[int(np.argmax(r['prob']))])
     with t2:
         with st.spinner('Explaining…'):
             top = shap_top(B, r)
         bars(top, max(abs(x) for _, x in top) or 1, signed=True)
         st.caption('SHAP, top 5 inputs, in g/dL of estimated Hb. Green pushes Hb up (less anemia), red pushes it down. '
-                   'SHAP explains the model, not the cause of anemia.')
+                   'SHAP explains the model, not the cause of anemia')
     with t3:
         st.dataframe(pd.Series(r['member_hb'], name='Hb (g/dL)').round(2), use_container_width=True)
-        st.caption('The final estimate is the mean of these four models.')
+        st.caption('The final estimate is the mean of these four models')
 
 with st.expander('About this model'):
     st.markdown(
@@ -223,6 +237,5 @@ with st.expander('About this model'):
         '- **Limits:** adults (18+) only; pregnancy is not handled; values outside the training range are less reliable.')
 
 st.divider()
-st.caption('Leakage-controlled ML for WHO anemia severity from CBC without Hb, Hb-derived indices and HCT · '
-           'Daffodil International University, Dept. of CSE · Supervisor: Md Masum Billah. '
-           'Research prototype, not a medical diagnosis. Not for clinical use.')
+st.caption('Thesis project · Daffodil International University, Dept. of CSE · Supervisor: Md Masum Billah  \n'
+           'Research prototype, not a medical diagnosis. Hb, MCH, MCHC, HCT and RDW-SD are never used as input')
