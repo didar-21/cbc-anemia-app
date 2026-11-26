@@ -10,3 +10,6 @@ backgroundColor = "#1F1D1B"
 secondaryBackgroundColor = "#2A2724"
 textColor = "#F4F1EC"
 primaryColor = "#C2414F"
+
+[client]
+toolbarMode = "viewer"

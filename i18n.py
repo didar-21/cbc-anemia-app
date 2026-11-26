@@ -20,7 +20,6 @@ S = {
     'c_data_s': ('127 Bangladeshi laboratories', 'বাংলাদেশের ১২৭টি ল্যাব'),
     'c_res': ('Researcher', 'গবেষক'), 'c_sup': ('Supervisor', 'তত্ত্বাবধায়ক'),
     'c_dept': ('Dept. of CSE, Daffodil International University', 'CSE বিভাগ, Daffodil International University'),
-    'sb_note': ('Research prototype, not a medical diagnosis', 'Research prototype, not a medical diagnosis'),
     'examples': ('Try an example', 'উদাহরণ দেখুন'),
     'ex_a': ('Microcytic, female', 'ছোট RBC, নারী'), 'ex_c': ('Full report, male', 'পূর্ণ রিপোর্ট, পুরুষ'),
     'ex_flag': ('Printed Hb check', 'ছাপা Hb যাচাই'), 'clear': ('Clear', 'মুছুন'),

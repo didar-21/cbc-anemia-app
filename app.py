@@ -46,7 +46,7 @@ h1{font-weight:500 !important;letter-spacing:-.01em;font-size:2.2rem !important}
 .card{border-radius:12px;padding:20px 24px;margin:0 0 16px;background:#fff;border:1px solid rgba(31,29,27,.08);box-shadow:inset 4px 0 0 #8E2430}
 .card .k{margin:0;font-size:.85rem;color:#6B645E}.card h2{margin:4px 0;padding:0;font-size:2rem;font-weight:500;color:#1F1D1B}
 .card .s{margin:0;color:#6B645E;font-size:.9rem}
-.empty{border:1px dashed rgba(31,29,27,.2);border-radius:12px;padding:40px 32px;color:#6B645E}
+.empty{border:1px solid rgba(31,29,27,.08);background:#fff;border-radius:12px;padding:40px 32px;color:#6B645E}
 .empty p{margin:24px 0 12px;color:#1F1D1B}.empty ol{list-style:none;padding:0;margin:0}
 .empty li{display:flex;gap:12px;margin:8px 0;font-size:.92rem}
 .empty li .mono{flex:none;width:24px;height:24px;border-radius:12px;background:#F1EFEC;color:#8E2430;text-align:center;line-height:24px;font-size:.8rem}
@@ -72,7 +72,10 @@ h1{font-weight:500 !important;letter-spacing:-.01em;font-size:2.2rem !important}
 .sbcard{border:1px solid rgba(244,241,236,.1);border-radius:10px;padding:12px 16px;margin:8px 0;background:rgba(244,241,236,.03)}
 .sbcard p{margin:0}.sbcard .k{font-size:.75rem;color:#A8A099}.sbcard .v{font-size:.95rem;font-weight:500;color:#F4F1EC;margin:2px 0}
 .sbcard .s{font-size:.78rem;color:#A8A099}
-[data-testid=stSidebar] .sbnote{font-size:.78rem !important;color:#A8A099;margin:16px 0 0;line-height:1.5}
+.sbcard .k.gap{margin-top:12px}
+[data-testid=stSidebarHeader]{height:16px;min-height:16px;padding:8px 16px 0}
+[data-testid=stSidebarUserContent]{padding-top:24px}
+h5{font-weight:500 !important}
 .kpi{font-size:1.8rem;font-weight:500}.kpi-l{color:#6B645E;font-size:.85rem;margin-bottom:24px}
 @media (max-width:640px){h1{font-size:1.6rem !important}.stat .hb{font-size:2rem}.row .n{width:112px}}
 </style>""", unsafe_allow_html=True)
@@ -148,10 +151,11 @@ LANG = 'bn' if st.session_state.lang == 'বাংলা' else 'en'
 L = lambda key, **kw: i18n.t(key, LANG, **kw)
 with st.sidebar:
     st.radio(L('nav'), PAGES, key='page', format_func=lambda p: L(f'nav_{p}'))
-    cards = [(L('c_model'), L('c_model_v'), L('c_model_s')), (L('c_data'), L('c_data_v'), L('c_data_s')),
-             (L('c_res'), 'Md Didarul Islam', L('c_dept')), (L('c_sup'), 'Md Masum Billah', L('c_dept'))]
+    cards = [(L('c_model'), L('c_model_v'), L('c_model_s')), (L('c_data'), L('c_data_v'), L('c_data_s'))]
+    people = (f'<div class="sbcard"><p class="k">{L("c_res")}</p><p class="v">Md Didarul Islam</p>'
+              f'<p class="k gap">{L("c_sup")}</p><p class="v">Md Masum Billah</p><p class="s">{L("c_dept")}</p></div>')
     st.markdown(''.join(f'<div class="sbcard"><p class="k">{k}</p><p class="v">{v}</p><p class="s">{t}</p></div>'
-                        for k, v, t in cards) + f'<p class="sbnote">{L("sb_note")}</p>', unsafe_allow_html=True)
+                        for k, v, t in cards) + people, unsafe_allow_html=True)
 PAGE = st.session_state.page
 
 st.title(L('title'))
@@ -257,7 +261,7 @@ if PAGE == 'one':
         ec = st.columns(2)
         for i, (k, ex) in enumerate(EXAMPLES.items()):
             ec[i % 2].button(L(k), on_click=set_form, args=(ex,), width='stretch', key=f'b_{k}')
-        ec[1].button(L('clear'), on_click=set_form, args=({},), width='stretch', key='b_clear')
+        ec[1].button(L('clear'), on_click=set_form, args=({},), width='stretch', key='b_clear', type='tertiary')
         with st.form('cbc', border=True):
             st.markdown(f"##### {L('sec1')}")
             c1, c2 = st.columns(2)
