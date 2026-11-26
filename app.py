@@ -34,7 +34,7 @@ FIELDS = {
 }
 REQUIRED = ['sex', 'age', 'rbc', 'mcv', 'rdw', 'wbc', 'plt_']
 
-st.set_page_config(page_title='Anemia stage without Hb', page_icon=':material/bloodtype:', layout='wide')
+st.set_page_config(page_title='HemaLens · anemia stage without Hb', page_icon=':material/bloodtype:', layout='wide')
 st.markdown("""<style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap');
 .block-container{padding-top:32px;max-width:1200px}
@@ -68,6 +68,11 @@ h1{font-weight:500 !important;letter-spacing:-.01em;font-size:2.2rem !important}
 .row .n{width:152px;flex:none}.row .t{flex:1;background:#ECE9E5;border-radius:4px;height:8px;position:relative}
 .row .f{height:8px;border-radius:4px}.row .v{width:60px;text-align:right}
 .mid{position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#A39B94}
+.brand{display:flex;align-items:center;gap:8px;font-size:1.5rem;font-weight:500;color:#F4F1EC;margin:0 0 4px}
+.sbcard{border:1px solid rgba(244,241,236,.1);border-radius:10px;padding:12px 16px;margin:8px 0;background:rgba(244,241,236,.03)}
+.sbcard p{margin:0}.sbcard .k{font-size:.75rem;color:#A8A099}.sbcard .v{font-size:.95rem;font-weight:500;color:#F4F1EC;margin:2px 0}
+.sbcard .s{font-size:.78rem;color:#A8A099}
+[data-testid=stSidebar] .sbnote{font-size:.78rem !important;color:#A8A099;margin:16px 0 0;line-height:1.5}
 .kpi{font-size:1.8rem;font-weight:500}.kpi-l{color:#6B645E;font-size:.85rem;margin-bottom:24px}
 @media (max-width:640px){h1{font-size:1.6rem !important}.stat .hb{font-size:2rem}.row .n{width:112px}}
 </style>""", unsafe_allow_html=True)
@@ -132,17 +137,28 @@ def fill_from_photo():
 
 # ---------- header ----------
 B = load_bundle(); CLASSES = B['classes']; K_FLAG = B.get('k_flag', 2.5)
-h1, h2 = st.columns([5, 1], vertical_alignment='bottom')
-with h2:
+DROP = ('<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="#C2414F" '
+        'd="M12 2.5c3.6 4.6 6.5 8.4 6.5 11.7A6.5 6.5 0 0 1 5.5 14.2C5.5 10.9 8.4 7.1 12 2.5z"/></svg>')
+PAGES = ['one', 'batch', 'photo', 'about']
+st.session_state.setdefault('page', 'one')
+with st.sidebar:
+    st.markdown(f'<div class="brand">{DROP}<span>HemaLens</span></div>', unsafe_allow_html=True)
     st.segmented_control('Language', ['English', 'বাংলা'], key='lang', label_visibility='collapsed')
 LANG = 'bn' if st.session_state.lang == 'বাংলা' else 'en'
 L = lambda key, **kw: i18n.t(key, LANG, **kw)
-with h1:
-    st.title(L('title'))
-    st.caption(L('subtitle'))
-    st.markdown('<div class="hero">' + ''.join(f'<span><b class="mono">{v}</b> {L(k)}</span>' for v, k in
-                [('84.3%', 'h_stage'), ('92.5%', 'h_anemia'), ('1,185', 'h_reports'), ('0', 'h_hb')]) + '</div>',
-                unsafe_allow_html=True)
+with st.sidebar:
+    st.radio(L('nav'), PAGES, key='page', format_func=lambda p: L(f'nav_{p}'))
+    cards = [(L('c_model'), L('c_model_v'), L('c_model_s')), (L('c_data'), L('c_data_v'), L('c_data_s')),
+             (L('c_res'), 'Md Didarul Islam', L('c_dept')), (L('c_sup'), 'Md Masum Billah', L('c_dept'))]
+    st.markdown(''.join(f'<div class="sbcard"><p class="k">{k}</p><p class="v">{v}</p><p class="s">{t}</p></div>'
+                        for k, v, t in cards) + f'<p class="sbnote">{L("sb_note")}</p>', unsafe_allow_html=True)
+PAGE = st.session_state.page
+
+st.title(L('title'))
+st.caption(L('subtitle'))
+st.markdown('<div class="hero">' + ''.join(f'<span><b class="mono">{v}</b> {L(k)}</span>' for v, k in
+            [('84.3%', 'h_stage'), ('92.5%', 'h_anemia'), ('1,185', 'h_reports'), ('0', 'h_hb')]) + '</div>',
+            unsafe_allow_html=True)
 note(L('disclaimer'), ACCENT)
 
 
@@ -233,9 +249,8 @@ def show_result(last):
 
 
 # ---------- tabs ----------
-tab_one, tab_batch, tab_photo = st.tabs([L('tab_one'), L('tab_batch'), L('tab_photo')])
 
-with tab_one:
+if PAGE == 'one':
     left, right = st.columns([5, 6], gap='large')
     with left:
         st.write(L('examples'))
@@ -267,7 +282,7 @@ with tab_one:
             st.markdown(f'<div class="empty"><div class="ghost"><span></span></div><p>{L("empty")}</p><ol>{steps}</ol></div>',
                         unsafe_allow_html=True)
 
-with tab_batch:
+if PAGE == 'batch':
     st.write(L('b_intro')); st.caption(L('b_cols'))
     st.download_button(L('b_template'), core.template_csv(), 'cbc_template.csv', 'text/csv', icon=':material/download:')
     up = st.file_uploader(L('b_upload'), type=['csv'], key='batch')
@@ -314,7 +329,7 @@ with tab_batch:
                 st.download_button(L('b_dl'), res.to_csv(index=False), 'anemia_results.csv', 'text/csv',
                                    icon=':material/download:')
 
-with tab_photo:
+if PAGE == 'photo':
     st.write(L('p_intro'))
     note(L('p_hb'), MUTED); st.caption(L('p_privacy'))
     st.file_uploader(L('p_upload'), type=['jpg', 'jpeg', 'png', 'webp'], key='photo')
@@ -336,7 +351,8 @@ with tab_photo:
                 if pr['missing']: st.caption(L('p_missing', v=', '.join(names[k] for k in pr['missing'])))
             with st.expander(L('p_text')): st.code(pr['text'] or '-', language=None)
 
-with st.expander(L('about')):
+if PAGE == 'about':
+    st.markdown(f"### {L('about')}")
     st.markdown(L('about_md'))
 st.divider()
 st.caption(L('footer'))

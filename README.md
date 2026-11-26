@@ -16,7 +16,7 @@ The bundle contains no patient rows (only the fitted models, the decision rules 
 
 ## Files
 
-- `app.py`: the page (three tabs: one report, many reports as CSV, from a photo; English and Bangla)
+- `app.py`: HemaLens, the page (sidebar pages: one report, many reports as CSV, from a photo, about; English and Bangla)
 - `core.py`: model code, the same functions as the notebook, plus the batch CSV checks
 - `i18n.py`: every interface string in English and Bangla
 - `report.py`: the one-page PDF/PNG result
