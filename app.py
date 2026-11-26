@@ -15,7 +15,8 @@ import report
 
 STAGE_COLOR = {'Normal': '#5E8A6A', 'Mild': '#CFA54A', 'Moderate': '#C4743F', 'Severe': '#8E2430'}
 ACCENT, MUTED, UP = '#8E2430', '#C9C3BC', '#5E8A6A'
-EXAMPLES = {  # the three test reports from the thesis check
+EXAMPLES = {  # normal reference + the three test reports from the thesis check
+    'ex_n': dict(sex='Female', age=30, rbc=4.6, mcv=88.0, rdw=13.0, wbc=7000, plt_=260000),
     'ex_a': dict(sex='Female', age=28, rbc=3.9, mcv=76.0, rdw=17.5, wbc=9000, plt_=380000),
     'ex_c': dict(sex='Male', age=45, rbc=4.1, mcv=88.0, rdw=15.8, wbc=7500, plt_=250000,
                  neut=62.0, lymph=30.0, mono=5.0, eos=3.0, mpv=10.0, esr=35.0),
@@ -261,7 +262,7 @@ if PAGE == 'one':
         ec = st.columns(2)
         for i, (k, ex) in enumerate(EXAMPLES.items()):
             ec[i % 2].button(L(k), on_click=set_form, args=(ex,), width='stretch', key=f'b_{k}')
-        ec[1].button(L('clear'), on_click=set_form, args=({},), width='stretch', key='b_clear', type='tertiary')
+        st.button(L('clear'), on_click=set_form, args=({},), key='b_clear', type='tertiary')
         with st.form('cbc', border=True):
             st.markdown(f"##### {L('sec1')}")
             c1, c2 = st.columns(2)
