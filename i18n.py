@@ -8,7 +8,7 @@ S = {
     'tab_one': ('One report', 'একটি রিপোর্ট'), 'tab_batch': ('Many reports (CSV)', 'অনেক রিপোর্ট (CSV)'),
     'tab_photo': ('From a photo', 'ছবি থেকে'),
     'h_stage': ('stage accuracy', 'stage নির্ভুলতা'), 'h_anemia': ('anemia yes/no', 'anemia হ্যাঁ/না'),
-    'h_reports': ('Bangladeshi reports', 'বাংলাদেশি রিপোর্ট'), 'h_hb': ('Hb inputs', 'Hb input'),
+    'h_reports': ('adult reports', 'প্রাপ্তবয়স্কের রিপোর্ট'), 'h_hb': ('Hb inputs', 'Hb input'),
     'step1': ('Type the values, pick an example, or read them from a photo', 'মান টাইপ করুন, উদাহরণ বেছে নিন, বা ছবি থেকে পড়ুন'),
     'step2': ('Press Predict', '"ফলাফল দেখুন" চাপুন'),
     'step3': ('See the stage, the estimated Hb and why, then download the report', 'Stage, অনুমিত Hb আর কারণ দেখুন, তারপর রিপোর্ট ডাউনলোড করুন'),
@@ -16,8 +16,8 @@ S = {
     'nav_photo': ('From a photo', 'ছবি থেকে'), 'nav_about': ('About the model', 'Model সম্পর্কে'),
     'c_model': ('Model', 'Model'), 'c_model_v': ('4-model ensemble', '4-model ensemble'),
     'c_model_s': ('Ridge, SVR, XGBoost, Gaussian process', 'Ridge, SVR, XGBoost, Gaussian process'),
-    'c_data': ('Data', 'Data'), 'c_data_v': ('1,185 CBC reports', '১,১৮৫টি CBC রিপোর্ট'),
-    'c_data_s': ('127 Bangladeshi laboratories', 'বাংলাদেশের ১২৭টি ল্যাব'),
+    'c_data': ('Data', 'Data'), 'c_data_v': ('1,018 adult reports', '১,০১৮টি প্রাপ্তবয়স্কের রিপোর্ট'),
+    'c_data_s': ('of 1,185 total · 127 labs in Bangladesh', 'মোট ১,১৮৫টির মধ্যে · বাংলাদেশের ১২৭টি ল্যাব'),
     'c_res': ('Researcher', 'গবেষক'), 'c_sup': ('Supervisor', 'তত্ত্বাবধায়ক'),
     'c_dept': ('Dept. of CSE, Daffodil International University', 'CSE বিভাগ, Daffodil International University'),
     'examples': ('Try an example', 'উদাহরণ দেখুন'),
@@ -99,14 +99,14 @@ S = {
     # about / footer
     'about': ('About this model', 'এই model সম্পর্কে'),
     'about_md': (
-        '- **Data:** 1,185 OCR-digitised CBC reports from Bangladeshi laboratories\n'
+        '- **Data:** 1,018 adult (18+) CBC reports with Hb, RBC and MCV, out of 1,185 OCR-digitised reports in total, from 127 Bangladeshi laboratories\n'
         '- **Model:** mean of Ridge, SVR, XGBoost and a Gaussian process, which estimates Hb and maps it to the WHO stage\n'
         '- **Cross-validated results:** stage accuracy 84.3% (macro-F1 0.825); anemia yes/no accuracy 92.5% '
         '(sensitivity 0.949, specificity 0.883, AUC 0.977); Hb error 0.375 g/dL on average; 81.3% on a laboratory '
         'the model never saw\n'
         '- **Never used as input:** Hb, MCH, MCHC, HCT and RDW-SD\n'
         '- **Limits:** adults (18+) only; pregnancy is not handled; values outside the training range are less reliable',
-        '- **Data:** বাংলাদেশের বিভিন্ন ল্যাবের ১,১৮৫টি OCR করা CBC রিপোর্ট\n'
+        '- **Data:** বাংলাদেশের ১২৭টি ল্যাবের মোট ১,১৮৫টি OCR করা রিপোর্টের মধ্যে ১,০১৮টি প্রাপ্তবয়স্কের (১৮+) CBC রিপোর্ট, যেখানে Hb, RBC ও MCV আছে\n'
         '- **Model:** Ridge, SVR, XGBoost আর Gaussian process-এর গড়; এটা Hb অনুমান করে WHO stage-এ রূপান্তর করে\n'
         '- **Cross-validation ফলাফল:** stage accuracy 84.3% (macro-F1 0.825); anemia হ্যাঁ/না accuracy 92.5% '
         '(sensitivity 0.949, specificity 0.883, AUC 0.977); Hb-এর গড় ভুল 0.375 g/dL; model আগে দেখেনি এমন ল্যাবে 81.3%\n'

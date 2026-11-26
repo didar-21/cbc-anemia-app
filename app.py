@@ -162,7 +162,7 @@ PAGE = st.session_state.page
 st.title(L('title'))
 st.caption(L('subtitle'))
 st.markdown('<div class="hero">' + ''.join(f'<span><b class="mono">{v}</b> {L(k)}</span>' for v, k in
-            [('84.3%', 'h_stage'), ('92.5%', 'h_anemia'), ('1,185', 'h_reports'), ('0', 'h_hb')]) + '</div>',
+            [('84.3%', 'h_stage'), ('92.5%', 'h_anemia'), ('1,018', 'h_reports'), ('0', 'h_hb')]) + '</div>',
             unsafe_allow_html=True)
 note(L('disclaimer'), ACCENT)
 
